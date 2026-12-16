@@ -53,51 +53,48 @@ type repoPage struct {
 // SearchCommitsRange searches baseQuery with committer-date:from..to.
 // Ranges over GitHub's 1000-result cap are split the same way as issue search.
 func (g *GitHub) SearchCommitsRange(ctx context.Context, baseQuery string, from, to time.Time) ([]Commit, error) {
-	return searchQualifiedRange(ctx, g.searchCommits, "committer-date", baseQuery, from, to, func(item Commit) string {
+	return searchQualifiedRange(ctx, g.searchCommitPage, "committer-date", baseQuery, from, to, func(item Commit) string {
 		return item.Repo + "#" + item.SHA
 	})
 }
 
-func (g *GitHub) searchCommits(ctx context.Context, query string) ([]Commit, int, error) {
-	commits := []Commit{}
-	total := 0
-	page := 1
-	for {
-		slog.Debug("search commits", "query", query, "page", page)
-		found, err := call(ctx, func() (commitPage, error) {
-			result, resp, err := g.client.Search.Commits(ctx, query, &github.SearchOptions{
-				ListOptions: github.ListOptions{
-					Page:    page,
-					PerPage: 100,
-				},
-			})
-			if err != nil {
-				return commitPage{}, err
-			}
-			return commitPage{result: result, resp: resp}, nil
+func (g *GitHub) searchCommitPage(ctx context.Context, query string, page int) ([]Commit, int, int, error) {
+	slog.Debug("search commits", "query", query, "page", page)
+	found, err := call(ctx, func() (commitPage, error) {
+		result, resp, err := g.client.Search.Commits(ctx, query, &github.SearchOptions{
+			ListOptions: github.ListOptions{
+				Page:    page,
+				PerPage: searchPageSize,
+			},
 		})
 		if err != nil {
-			return nil, 0, err
+			return commitPage{}, err
 		}
-		if found.result != nil {
-			total = found.result.GetTotal()
-			for _, item := range found.result.Commits {
-				repo := ""
-				if item.GetRepository() != nil {
-					repo = item.GetRepository().GetName()
-				}
-				commits = append(commits, Commit{
-					SHA:  item.GetSHA(),
-					Repo: repo,
-				})
-			}
-		}
-		if found.resp == nil || found.resp.NextPage == 0 {
-			break
-		}
-		page = found.resp.NextPage
+		return commitPage{result: result, resp: resp}, nil
+	})
+	if err != nil {
+		return nil, 0, 0, err
 	}
-	return commits, total, nil
+	commits := []Commit{}
+	total := 0
+	if found.result != nil {
+		total = found.result.GetTotal()
+		for _, item := range found.result.Commits {
+			repo := ""
+			if item.GetRepository() != nil {
+				repo = item.GetRepository().GetName()
+			}
+			commits = append(commits, Commit{
+				SHA:  item.GetSHA(),
+				Repo: repo,
+			})
+		}
+	}
+	next := 0
+	if found.resp != nil && found.resp.NextPage <= maxSearchPages {
+		next = found.resp.NextPage
+	}
+	return commits, total, next, nil
 }
 
 type commitPage struct {

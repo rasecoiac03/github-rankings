@@ -27,6 +27,29 @@ func TestCallRetriesUntilSuccess(t *testing.T) {
 	}
 }
 
+func TestCallDoesNotWaitAfterFinalAttempt(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	attempts := 0
+	_, err := call(ctx, func() (string, error) {
+		attempts++
+		if attempts == maxRateLimitAttempts {
+			cancel()
+			return "", rateLimitErr(time.Now().Add(time.Hour))
+		}
+		return "", rateLimitErr(time.Now().Add(-time.Second))
+	})
+	if attempts != maxRateLimitAttempts {
+		t.Fatalf("attempts = %d", attempts)
+	}
+	if errors.Is(err, context.Canceled) {
+		t.Fatal("slept after the final rate-limit attempt")
+	}
+	if err == nil {
+		t.Fatal("expected error")
+	}
+}
+
 func TestCallStopsAfterMaxAttempts(t *testing.T) {
 	attempts := 0
 	_, err := call(context.Background(), func() (string, error) {

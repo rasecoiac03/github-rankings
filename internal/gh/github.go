@@ -29,7 +29,7 @@ func New(token string) (*GitHub, error) {
 
 // SearchIssues returns every issue matching query, following pagination.
 func (g *GitHub) SearchIssues(ctx context.Context, query string) ([]Issue, error) {
-	issues, _, err := g.searchAll(ctx, query)
+	issues, _, err := collectSearchPages(ctx, query, g.searchIssuePage)
 	return issues, err
 }
 
@@ -38,50 +38,46 @@ type searchPage struct {
 	resp   *github.Response
 }
 
-func (g *GitHub) searchAll(ctx context.Context, query string) ([]Issue, int, error) {
+func (g *GitHub) searchIssuePage(ctx context.Context, query string, page int) ([]Issue, int, int, error) {
+	slog.Debug("search issues", "query", query, "page", page)
+	found, err := call(ctx, func() (searchPage, error) {
+		result, resp, err := g.searchIssuesPage(ctx, query, page)
+		if err != nil {
+			return searchPage{}, err
+		}
+		return searchPage{result: result, resp: resp}, nil
+	})
+	if err != nil {
+		return nil, 0, 0, err
+	}
+
 	issues := []Issue{}
 	total := 0
-	page := 1
-	for {
-		slog.Debug("search issues", "query", query, "page", page)
-		found, err := call(ctx, func() (searchPage, error) {
-			result, resp, err := g.searchIssuesPage(ctx, query, page)
-			if err != nil {
-				return searchPage{}, err
+	if found.result != nil {
+		total = found.result.GetTotal()
+		for _, item := range found.result.Issues {
+			if item.GetUser().GetLogin() == "" {
+				continue
 			}
-			return searchPage{result: result, resp: resp}, nil
-		})
-		if err != nil {
-			return nil, 0, err
+			issues = append(issues, Issue{
+				Number: item.GetNumber(),
+				Author: item.GetUser().GetLogin(),
+				Repo:   repoName(item.GetRepositoryURL()),
+			})
 		}
-
-		if found.result != nil {
-			total = found.result.GetTotal()
-			for _, item := range found.result.Issues {
-				if item.GetUser().GetLogin() == "" {
-					continue
-				}
-				issues = append(issues, Issue{
-					Number: item.GetNumber(),
-					Author: item.GetUser().GetLogin(),
-					Repo:   repoName(item.GetRepositoryURL()),
-				})
-			}
-		}
-
-		if found.resp == nil || found.resp.NextPage == 0 {
-			break
-		}
-		page = found.resp.NextPage
 	}
-	return issues, total, nil
+	next := 0
+	if found.resp != nil && found.resp.NextPage <= maxSearchPages {
+		next = found.resp.NextPage
+	}
+	return issues, total, next, nil
 }
 
 func (g *GitHub) searchIssuesPage(ctx context.Context, query string, page int) (*github.IssuesSearchResult, *github.Response, error) {
 	return g.client.Search.Issues(ctx, query, &github.SearchOptions{
 		ListOptions: github.ListOptions{
 			Page:    page,
-			PerPage: 100,
+			PerPage: searchPageSize,
 		},
 	})
 }
