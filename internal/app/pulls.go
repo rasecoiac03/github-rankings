@@ -14,6 +14,7 @@ type PullsOptions struct {
 	User           string
 	DateRange      string
 	IncludeReviews bool
+	Exclude        []string
 }
 
 // Pulls ranks pull request authors for an organization.
@@ -25,7 +26,7 @@ func Pulls(ctx context.Context, client gh.Client, opts PullsOptions) ([]rank.Ent
 
 	counts := map[string]int{}
 	for _, issue := range issues {
-		if issue.Author == "" {
+		if issue.Author == "" || excluded(issue.Author, opts.Exclude) {
 			continue
 		}
 		counts[issue.Author]++
@@ -47,7 +48,7 @@ func Pulls(ctx context.Context, client gh.Client, opts PullsOptions) ([]rank.Ent
 }
 
 func searchPullRequests(ctx context.Context, client gh.Client, opts PullsOptions) ([]gh.Issue, error) {
-	query := pullRequestQuery(opts.Org, opts.User, "")
+	query := pullRequestQuery(opts.Org, opts.User, opts.Exclude)
 	if opts.DateRange == "" {
 		slog.Debug("get pull requests", "query", query)
 		return client.SearchIssues(ctx, query)

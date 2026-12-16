@@ -5,8 +5,6 @@ import (
 	"os"
 
 	"github.com/rasecoiac03/github-rankings/internal/app"
-	"github.com/rasecoiac03/github-rankings/internal/config"
-	"github.com/rasecoiac03/github-rankings/internal/gh"
 	"github.com/rasecoiac03/github-rankings/internal/output"
 	"github.com/spf13/cobra"
 )
@@ -22,6 +20,7 @@ func init() {
 	pullsCmd.Flags().String("org", "", "Github organization")
 	pullsCmd.Flags().String("user", "", "username")
 	pullsCmd.Flags().String("date-range", "", "Date range, format: yyyy-MM-dd..yyyy-MM-dd")
+	pullsCmd.Flags().StringSlice("exclude", []string{"snyk"}, "logins to exclude")
 	pullsCmd.Flags().Bool("get-reviews", false, "Log reviewers for each pull request")
 	if err := pullsCmd.MarkFlagRequired("org"); err != nil {
 		panic(err)
@@ -30,9 +29,9 @@ func init() {
 }
 
 func pullsExecute(cmd *cobra.Command, args []string) error {
-	cfg := config.Load()
-	if cfg.Token == "" {
-		return fmt.Errorf("GH_TOKEN is required")
+	client, err := newGitHubClient()
+	if err != nil {
+		return err
 	}
 
 	org, err := cmd.Flags().GetString("org")
@@ -51,8 +50,7 @@ func pullsExecute(cmd *cobra.Command, args []string) error {
 	if err != nil {
 		return err
 	}
-
-	client, err := gh.New(cfg.Token)
+	exclude, err := cmd.Flags().GetStringSlice("exclude")
 	if err != nil {
 		return err
 	}
@@ -62,6 +60,7 @@ func pullsExecute(cmd *cobra.Command, args []string) error {
 		User:           user,
 		DateRange:      dateRange,
 		IncludeReviews: includeReviews,
+		Exclude:        exclude,
 	})
 	if err != nil {
 		return err

@@ -31,15 +31,24 @@ func TestParseDateRange(t *testing.T) {
 }
 
 func TestPullRequestQuery(t *testing.T) {
-	got := pullRequestQuery("acme", "octocat", "2024-01-02")
-	want := "NOT Snyk is:pr archived:false org:acme created:2024-01-02 author:octocat"
+	got := pullRequestQuery("acme", "octocat", []string{"snyk", " "})
+	want := "is:pr archived:false org:acme -author:snyk author:octocat"
 	if got != want {
 		t.Fatalf("query = %q, want %q", got, want)
 	}
 
-	got = pullRequestQuery("acme", "", "")
-	want = "NOT Snyk is:pr archived:false org:acme"
+	got = pullRequestQuery("acme", "", nil)
+	want = "is:pr archived:false org:acme"
 	if got != want {
 		t.Fatalf("query = %q, want %q", got, want)
+	}
+}
+
+func TestExcluded(t *testing.T) {
+	if !excluded("Snyk", []string{"snyk"}) {
+		t.Fatal("expected case-insensitive match")
+	}
+	if excluded("amy", []string{"snyk"}) {
+		t.Fatal("amy should not be excluded")
 	}
 }

@@ -32,7 +32,13 @@ A date range is a single search (`created:start..end`). GitHub search returns at
 
 The ranking is markdown on stdout. Logs go to stderr. `LOG_LEVEL` defaults to `info` (`debug`, `info`, `warn`, `error`).
 
-Pull requests matching `Snyk` are excluded from the search (`NOT Snyk` in the query).
+`--exclude` drops logins from the ranking. The default is `snyk`. Pass the flag again to exclude someone else (`--exclude snyk --exclude dependabot`).
+
+Rank reviewers in the same range. `--exclude-author` skips a review the pull request author left on their own pull request:
+
+```bash
+github-rankings reviewers --org my-org --date-range 2024-01-01..2024-01-31 --exclude-author
+```
 
 Example:
 
@@ -46,9 +52,9 @@ Example:
 ## Commands
 
 - `pulls` — pull requests by author
+- `reviewers` — reviews by reviewer. Requires `--date-range`.
 
 ## TODO
 
-- top reviewers
 - quantity of repositories by language
 - repositories by change frequency
