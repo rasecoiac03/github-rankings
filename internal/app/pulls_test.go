@@ -3,12 +3,14 @@ package app
 import (
 	"context"
 	"testing"
+	"time"
 
 	"github.com/rasecoiac03/github-rankings/internal/gh"
 )
 
 type fakeClient struct {
 	issues  map[string][]gh.Issue
+	ranged  []gh.Issue
 	reviews map[string][]gh.Review
 	calls   []string
 }
@@ -18,21 +20,22 @@ func (f *fakeClient) SearchIssues(_ context.Context, query string) ([]gh.Issue, 
 	return f.issues[query], nil
 }
 
+func (f *fakeClient) SearchCreatedRange(_ context.Context, baseQuery string, _, _ time.Time) ([]gh.Issue, error) {
+	f.calls = append(f.calls, "range:"+baseQuery)
+	return f.ranged, nil
+}
+
 func (f *fakeClient) ListReviews(_ context.Context, owner, repo string, _ int) ([]gh.Review, error) {
 	key := owner + "/" + repo
 	return f.reviews[key], nil
 }
 
 func TestPullsRanksAuthorsAcrossDays(t *testing.T) {
-	fake := &fakeClient{issues: map[string][]gh.Issue{
-		pullRequestQuery("acme", "", "2024-01-01"): {
-			{Number: 1, Author: "amy", Repo: "widgets"},
-			{Number: 2, Author: "bob", Repo: "widgets"},
-		},
-		pullRequestQuery("acme", "", "2024-01-02"): {
-			{Number: 3, Author: "amy", Repo: "widgets"},
-			{Author: ""},
-		},
+	fake := &fakeClient{ranged: []gh.Issue{
+		{Number: 1, Author: "amy", Repo: "widgets"},
+		{Number: 2, Author: "bob", Repo: "widgets"},
+		{Number: 3, Author: "amy", Repo: "widgets"},
+		{Author: ""},
 	}}
 
 	entries, err := Pulls(context.Background(), fake, PullsOptions{

@@ -28,16 +28,6 @@ func parseDateRange(dateRange string) (time.Time, time.Time, error) {
 	return from, to, nil
 }
 
-// eachDay returns every calendar day from from through to, inclusive.
-func eachDay(from, to time.Time) []string {
-	days := make([]string, 0)
-	for !from.After(to) {
-		days = append(days, from.Format(dateLayout))
-		from = from.Add(24 * time.Hour)
-	}
-	return days
-}
-
 func pullRequestQuery(org, user, dateQuery string) string {
 	query := fmt.Sprintf("NOT Snyk is:pr archived:false org:%s", org)
 	if dateQuery != "" {

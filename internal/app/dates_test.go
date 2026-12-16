@@ -1,9 +1,6 @@
 package app
 
-import (
-	"strings"
-	"testing"
-)
+import "testing"
 
 func TestParseDateRange(t *testing.T) {
 	from, to, err := parseDateRange("2024-01-01..2024-01-03")
@@ -30,27 +27,6 @@ func TestParseDateRange(t *testing.T) {
 				t.Fatal("expected error")
 			}
 		})
-	}
-}
-
-func TestEachDayInclusive(t *testing.T) {
-	from, to, err := parseDateRange("2024-01-01..2024-01-03")
-	if err != nil {
-		t.Fatal(err)
-	}
-	got := eachDay(from, to)
-	want := []string{"2024-01-01", "2024-01-02", "2024-01-03"}
-	if strings.Join(got, ",") != strings.Join(want, ",") {
-		t.Fatalf("eachDay = %v, want %v", got, want)
-	}
-
-	same, _, err := parseDateRange("2024-05-01..2024-05-01")
-	if err != nil {
-		t.Fatal(err)
-	}
-	got = eachDay(same, same)
-	if len(got) != 1 || got[0] != "2024-05-01" {
-		t.Fatalf("single day = %v", got)
 	}
 }
 
