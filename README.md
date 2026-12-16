@@ -1,11 +1,52 @@
 # github-rankings
 
-All kinds of rankings in an org in github based on date range.
+Rank activity in a GitHub organization over a date range.
 
-Done
-- pull requests by user
+## Install
 
-TODO:
+```bash
+go install github.com/rasecoiac03/github-rankings@latest
+```
+
+Requires Go 1.19 or newer.
+
+## Usage
+
+Export a GitHub token that can read the organization:
+
+```bash
+export GH_TOKEN=github_pat_...
+```
+
+`GH_TOKEN` is required. The command exits before calling GitHub when it is unset.
+
+Rank pull request authors:
+
+```bash
+github-rankings pulls --org my-org --date-range 2024-01-01..2024-01-31
+```
+
+`--org` is required. `--date-range` uses `yyyy-MM-dd..yyyy-MM-dd` and is inclusive. Omit it to search without a creation date. `--user` limits the search to one author.
+
+The ranking is markdown on stdout. Logs go to stderr. `LOG_LEVEL` defaults to `info` (`debug`, `info`, `warn`, `error`).
+
+Pull requests matching `Snyk` are excluded from the search (`NOT Snyk` in the query).
+
+Example:
+
+```text
+| user | count |
+| ---- | ----- |
+| amy | 12 |
+| bob | 4 |
+```
+
+## Commands
+
+- `pulls` — pull requests by author
+
+## TODO
+
 - top reviewers
 - quantity of repositories by language
 - repositories by change frequency
