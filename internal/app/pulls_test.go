@@ -14,6 +14,8 @@ type fakeClient struct {
 	ranged    []gh.Issue
 	reviews   map[string][]gh.Review
 	reviewErr error
+	repos     []gh.Repo
+	commits   []gh.Commit
 	calls     []string
 }
 
@@ -25,6 +27,14 @@ func (f *fakeClient) SearchIssues(_ context.Context, query string) ([]gh.Issue, 
 func (f *fakeClient) SearchCreatedRange(_ context.Context, baseQuery string, _, _ time.Time) ([]gh.Issue, error) {
 	f.calls = append(f.calls, "range:"+baseQuery)
 	return f.ranged, nil
+}
+
+func (f *fakeClient) SearchCommitsRange(_ context.Context, _ string, _, _ time.Time) ([]gh.Commit, error) {
+	return f.commits, nil
+}
+
+func (f *fakeClient) ListOrgRepos(_ context.Context, _ string) ([]gh.Repo, error) {
+	return f.repos, nil
 }
 
 func (f *fakeClient) ListReviews(_ context.Context, owner, repo string, number int) ([]gh.Review, error) {
