@@ -1,0 +1,86 @@
+package app
+
+import (
+	"context"
+	"testing"
+
+	"github.com/rasecoiac03/github-rankings/internal/gh"
+)
+
+type fakeClient struct {
+	issues  map[string][]gh.Issue
+	reviews map[string][]gh.Review
+	calls   []string
+}
+
+func (f *fakeClient) SearchIssues(_ context.Context, query string) ([]gh.Issue, error) {
+	f.calls = append(f.calls, query)
+	return f.issues[query], nil
+}
+
+func (f *fakeClient) ListReviews(_ context.Context, owner, repo string, _ int) ([]gh.Review, error) {
+	key := owner + "/" + repo
+	return f.reviews[key], nil
+}
+
+func TestPullsRanksAuthorsAcrossDays(t *testing.T) {
+	fake := &fakeClient{issues: map[string][]gh.Issue{
+		pullRequestQuery("acme", "", "2024-01-01"): {
+			{Number: 1, Author: "amy", Repo: "widgets"},
+			{Number: 2, Author: "bob", Repo: "widgets"},
+		},
+		pullRequestQuery("acme", "", "2024-01-02"): {
+			{Number: 3, Author: "amy", Repo: "widgets"},
+			{Author: ""},
+		},
+	}}
+
+	entries, err := Pulls(context.Background(), fake, PullsOptions{
+		Org:       "acme",
+		DateRange: "2024-01-01..2024-01-02",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(entries) != 2 || entries[0].Name != "amy" || entries[0].Count != 2 || entries[1].Name != "bob" || entries[1].Count != 1 {
+		t.Fatalf("entries = %+v", entries)
+	}
+}
+
+func TestPullsRequiresValidDateRange(t *testing.T) {
+	_, err := Pulls(context.Background(), &fakeClient{}, PullsOptions{
+		Org:       "acme",
+		DateRange: "2024-02-01..2024-01-01",
+	})
+	if err == nil {
+		t.Fatal("expected error")
+	}
+}
+
+func TestPullsLogsReviewsWhenRequested(t *testing.T) {
+	fake := &fakeClient{
+		issues: map[string][]gh.Issue{
+			pullRequestQuery("acme", "amy", ""): {
+				{Number: 7, Author: "amy", Repo: "widgets"},
+			},
+		},
+		reviews: map[string][]gh.Review{
+			"acme/widgets": {{Author: "bob"}},
+		},
+	}
+
+	entries, err := Pulls(context.Background(), fake, PullsOptions{
+		Org:            "acme",
+		User:           "amy",
+		IncludeReviews: true,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(entries) != 1 || entries[0].Name != "amy" || entries[0].Count != 1 {
+		t.Fatalf("entries = %+v", entries)
+	}
+	if len(fake.calls) != 1 {
+		t.Fatalf("calls = %v", fake.calls)
+	}
+}
