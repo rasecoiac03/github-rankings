@@ -19,9 +19,9 @@ var (
 )
 
 var config = map[string]string{
-	"LOG_LEVEL":   "debug",
+	"LOG_LEVEL":   "info",
 	"ENVIRONMENT": "local",
-	"GH_TOKEN":    "xxx",
+	"GH_TOKEN":    "",
 }
 
 func init() {
@@ -47,7 +47,7 @@ func init() {
 	if GetEnv("ENVIRONMENT") == "test" {
 		logrus.SetOutput(io.Discard)
 	} else {
-		logrus.SetOutput(os.Stdout)
+		logrus.SetOutput(os.Stderr)
 	}
 
 	DefaultLocation, _ = time.LoadLocation("America/Recife")
