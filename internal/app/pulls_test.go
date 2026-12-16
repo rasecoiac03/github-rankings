@@ -2,6 +2,7 @@ package app
 
 import (
 	"context"
+	"strconv"
 	"testing"
 	"time"
 
@@ -9,10 +10,11 @@ import (
 )
 
 type fakeClient struct {
-	issues  map[string][]gh.Issue
-	ranged  []gh.Issue
-	reviews map[string][]gh.Review
-	calls   []string
+	issues    map[string][]gh.Issue
+	ranged    []gh.Issue
+	reviews   map[string][]gh.Review
+	reviewErr error
+	calls     []string
 }
 
 func (f *fakeClient) SearchIssues(_ context.Context, query string) ([]gh.Issue, error) {
@@ -25,8 +27,11 @@ func (f *fakeClient) SearchCreatedRange(_ context.Context, baseQuery string, _, 
 	return f.ranged, nil
 }
 
-func (f *fakeClient) ListReviews(_ context.Context, owner, repo string, _ int) ([]gh.Review, error) {
-	key := owner + "/" + repo
+func (f *fakeClient) ListReviews(_ context.Context, owner, repo string, number int) ([]gh.Review, error) {
+	if f.reviewErr != nil {
+		return nil, f.reviewErr
+	}
+	key := owner + "/" + repo + "#" + strconv.Itoa(number)
 	return f.reviews[key], nil
 }
 
@@ -63,12 +68,12 @@ func TestPullsRequiresValidDateRange(t *testing.T) {
 func TestPullsLogsReviewsWhenRequested(t *testing.T) {
 	fake := &fakeClient{
 		issues: map[string][]gh.Issue{
-			pullRequestQuery("acme", "amy", ""): {
+			pullRequestQuery("acme", "amy", nil): {
 				{Number: 7, Author: "amy", Repo: "widgets"},
 			},
 		},
 		reviews: map[string][]gh.Review{
-			"acme/widgets": {{Author: "bob"}},
+			"acme/widgets#7": {{Author: "bob"}},
 		},
 	}
 

@@ -28,13 +28,26 @@ func parseDateRange(dateRange string) (time.Time, time.Time, error) {
 	return from, to, nil
 }
 
-func pullRequestQuery(org, user, dateQuery string) string {
-	query := fmt.Sprintf("NOT Snyk is:pr archived:false org:%s", org)
-	if dateQuery != "" {
-		query += " created:" + dateQuery
+func pullRequestQuery(org, user string, exclude []string) string {
+	query := fmt.Sprintf("is:pr archived:false org:%s", org)
+	for _, login := range exclude {
+		login = strings.TrimSpace(login)
+		if login == "" {
+			continue
+		}
+		query += " -author:" + login
 	}
 	if user != "" {
 		query += " author:" + user
 	}
 	return query
+}
+
+func excluded(login string, list []string) bool {
+	for _, item := range list {
+		if strings.EqualFold(login, strings.TrimSpace(item)) {
+			return true
+		}
+	}
+	return false
 }

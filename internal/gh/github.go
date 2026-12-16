@@ -86,24 +86,38 @@ func (g *GitHub) searchIssuesPage(ctx context.Context, query string, page int) (
 	})
 }
 
-// ListReviews returns the first page of reviews on a pull request.
-// Full pagination lands with the reviewers ranking.
+// ListReviews returns every review on a pull request, following pagination.
 func (g *GitHub) ListReviews(ctx context.Context, owner, repo string, number int) ([]Review, error) {
-	reviews, err := call(ctx, func() ([]*github.PullRequestReview, error) {
-		reviews, _, err := g.client.PullRequests.ListReviews(ctx, owner, repo, number, &github.ListOptions{
-			PerPage: 100,
+	out := []Review{}
+	page := 1
+	for {
+		found, err := call(ctx, func() (reviewPage, error) {
+			reviews, resp, err := g.client.PullRequests.ListReviews(ctx, owner, repo, number, &github.ListOptions{
+				Page:    page,
+				PerPage: 100,
+			})
+			if err != nil {
+				return reviewPage{}, err
+			}
+			return reviewPage{reviews: reviews, resp: resp}, nil
 		})
-		return reviews, err
-	})
-	if err != nil {
-		return nil, err
-	}
-
-	out := make([]Review, 0, len(reviews))
-	for _, review := range reviews {
-		out = append(out, Review{Author: review.GetUser().GetLogin()})
+		if err != nil {
+			return nil, err
+		}
+		for _, review := range found.reviews {
+			out = append(out, Review{Author: review.GetUser().GetLogin()})
+		}
+		if found.resp == nil || found.resp.NextPage == 0 {
+			break
+		}
+		page = found.resp.NextPage
 	}
 	return out, nil
+}
+
+type reviewPage struct {
+	reviews []*github.PullRequestReview
+	resp    *github.Response
 }
 
 func repoName(repositoryURL string) string {
