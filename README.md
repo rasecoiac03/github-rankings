@@ -8,7 +8,7 @@ Rank activity in a GitHub organization over a date range.
 go install github.com/rasecoiac03/github-rankings@latest
 ```
 
-Requires Go 1.19 or newer.
+Requires Go 1.26 or newer.
 
 ## Usage
 
