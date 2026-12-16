@@ -30,7 +30,7 @@ github-rankings pulls --org my-org --date-range 2024-01-01..2024-01-31
 
 A date range is a single search (`created:start..end`). GitHub search returns at most 1000 matches, so a range that would exceed that is split until each query fits. Ctrl+C cancels the command.
 
-The ranking is markdown on stdout. Logs go to stderr. `LOG_LEVEL` defaults to `info` (`debug`, `info`, `warn`, `error`).
+The ranking is markdown on stdout. `--format` also accepts `json` and `csv`. `--output` writes that ranking to a file instead. Logs go to stderr. `LOG_LEVEL` defaults to `info` (`debug`, `info`, `warn`, `error`).
 
 `--exclude` drops logins from the ranking. The default is `snyk`. Pass the flag again to exclude someone else (`--exclude snyk --exclude dependabot`).
 

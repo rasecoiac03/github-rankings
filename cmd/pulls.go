@@ -1,11 +1,7 @@
 package cmd
 
 import (
-	"fmt"
-	"os"
-
 	"github.com/rasecoiac03/github-rankings/internal/app"
-	"github.com/rasecoiac03/github-rankings/internal/output"
 	"github.com/spf13/cobra"
 )
 
@@ -66,8 +62,5 @@ func pullsExecute(cmd *cobra.Command, args []string) error {
 		return err
 	}
 
-	if _, err := fmt.Fprintln(os.Stdout, output.Markdown("user", entries)); err != nil {
-		return err
-	}
-	return nil
+	return writeRanking(cmd, "user", entries)
 }
