@@ -53,8 +53,10 @@ Example:
 
 - `pulls` — pull requests by author
 - `reviewers` — reviews by reviewer. Requires `--date-range`.
+- `repos languages` — repositories by primary language. Archived repositories are skipped unless `--include-archived` is set.
+- `repos activity` — repositories by commits in `--date-range` (change frequency).
 
-## TODO
-
-- quantity of repositories by language
-- repositories by change frequency
+```bash
+github-rankings repos languages --org my-org
+github-rankings repos activity --org my-org --date-range 2024-01-01..2024-01-31
+```

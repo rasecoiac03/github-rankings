@@ -24,14 +24,20 @@ func (g *GitHub) SearchCreatedRange(ctx context.Context, baseQuery string, from,
 }
 
 func searchCreatedRange(ctx context.Context, search issueQuery, baseQuery string, from, to time.Time) ([]Issue, error) {
+	return searchQualifiedRange(ctx, search, "created", baseQuery, from, to, func(item Issue) string {
+		return fmt.Sprintf("%s#%d", item.Repo, item.Number)
+	})
+}
+
+func searchQualifiedRange[T any](ctx context.Context, search func(context.Context, string) ([]T, int, error), qualifier, baseQuery string, from, to time.Time, key func(T) string) ([]T, error) {
 	if from.After(to) {
 		return nil, fmt.Errorf("date range start %s is after end %s", from.Format(dateLayout), to.Format(dateLayout))
 	}
-	return searchRange(ctx, search, baseQuery, from, to, map[string]struct{}{})
+	return searchQualified(ctx, search, qualifier, baseQuery, from, to, key, map[string]struct{}{})
 }
 
-func searchRange(ctx context.Context, search issueQuery, baseQuery string, from, to time.Time, seen map[string]struct{}) ([]Issue, error) {
-	query := fmt.Sprintf("%s created:%s..%s", baseQuery, from.Format(dateLayout), to.Format(dateLayout))
+func searchQualified[T any](ctx context.Context, search func(context.Context, string) ([]T, int, error), qualifier, baseQuery string, from, to time.Time, key func(T) string, seen map[string]struct{}) ([]T, error) {
+	query := fmt.Sprintf("%s %s:%s..%s", baseQuery, qualifier, from.Format(dateLayout), to.Format(dateLayout))
 	items, total, err := search(ctx, query)
 	if err != nil {
 		return nil, err
@@ -40,11 +46,11 @@ func searchRange(ctx context.Context, search issueQuery, baseQuery string, from,
 	leftTo, rightFrom, canSplit := splitDateRange(from, to)
 	if total > searchResultCap && canSplit {
 		slog.Debug("search exceeded result cap, splitting range", "query", query, "total", total)
-		left, err := searchRange(ctx, search, baseQuery, from, leftTo, seen)
+		left, err := searchQualified(ctx, search, qualifier, baseQuery, from, leftTo, key, seen)
 		if err != nil {
 			return nil, err
 		}
-		right, err := searchRange(ctx, search, baseQuery, rightFrom, to, seen)
+		right, err := searchQualified(ctx, search, qualifier, baseQuery, rightFrom, to, key, seen)
 		if err != nil {
 			return nil, err
 		}
@@ -54,7 +60,7 @@ func searchRange(ctx context.Context, search issueQuery, baseQuery string, from,
 	if total > searchResultCap {
 		slog.Warn("search results truncated at GitHub's 1000 result cap", "query", query, "total", total, "returned", len(items))
 	}
-	return unseen(items, seen), nil
+	return unseen(items, seen, key), nil
 }
 
 func splitDateRange(from, to time.Time) (time.Time, time.Time, bool) {
@@ -66,14 +72,14 @@ func splitDateRange(from, to time.Time) (time.Time, time.Time, bool) {
 	return mid, mid.AddDate(0, 0, 1), true
 }
 
-func unseen(items []Issue, seen map[string]struct{}) []Issue {
-	out := make([]Issue, 0, len(items))
+func unseen[T any](items []T, seen map[string]struct{}, key func(T) string) []T {
+	out := make([]T, 0, len(items))
 	for _, item := range items {
-		key := fmt.Sprintf("%s#%d", item.Repo, item.Number)
-		if _, ok := seen[key]; ok {
+		id := key(item)
+		if _, ok := seen[id]; ok {
 			continue
 		}
-		seen[key] = struct{}{}
+		seen[id] = struct{}{}
 		out = append(out, item)
 	}
 	return out

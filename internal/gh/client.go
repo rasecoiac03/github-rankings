@@ -17,9 +17,24 @@ type Review struct {
 	Author string
 }
 
+// Repo is a repository in an organization.
+type Repo struct {
+	Name     string
+	Language string
+	Archived bool
+}
+
+// Commit is one commit returned by commit search.
+type Commit struct {
+	SHA  string
+	Repo string
+}
+
 // Client is the GitHub operations the rankings use.
 type Client interface {
 	SearchIssues(ctx context.Context, query string) ([]Issue, error)
 	SearchCreatedRange(ctx context.Context, baseQuery string, from, to time.Time) ([]Issue, error)
+	SearchCommitsRange(ctx context.Context, baseQuery string, from, to time.Time) ([]Commit, error)
 	ListReviews(ctx context.Context, owner, repo string, number int) ([]Review, error)
+	ListOrgRepos(ctx context.Context, org string) ([]Repo, error)
 }
