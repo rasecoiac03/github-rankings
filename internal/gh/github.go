@@ -5,7 +5,6 @@ import (
 	"log/slog"
 	"net/http"
 	"strings"
-	"time"
 
 	"github.com/google/go-github/v93/github"
 )
@@ -30,38 +29,52 @@ func New(token string) (*GitHub, error) {
 
 // SearchIssues returns every issue matching query, following pagination.
 func (g *GitHub) SearchIssues(ctx context.Context, query string) ([]Issue, error) {
+	issues, _, err := g.searchAll(ctx, query)
+	return issues, err
+}
+
+type searchPage struct {
+	result *github.IssuesSearchResult
+	resp   *github.Response
+}
+
+func (g *GitHub) searchAll(ctx context.Context, query string) ([]Issue, int, error) {
 	issues := []Issue{}
+	total := 0
 	page := 1
 	for {
 		slog.Debug("search issues", "query", query, "page", page)
-		result, resp, err := g.searchIssuesPage(ctx, query, page)
+		found, err := call(ctx, func() (searchPage, error) {
+			result, resp, err := g.searchIssuesPage(ctx, query, page)
+			if err != nil {
+				return searchPage{}, err
+			}
+			return searchPage{result: result, resp: resp}, nil
+		})
 		if err != nil {
-			wait, retry := rateLimitWait(err, time.Now())
-			if !retry {
-				return nil, err
-			}
-			slog.Debug("rate limit", "wait", wait.String())
-			time.Sleep(wait)
-			continue
+			return nil, 0, err
 		}
 
-		for _, item := range result.Issues {
-			if item.GetUser().GetLogin() == "" {
-				continue
+		if found.result != nil {
+			total = found.result.GetTotal()
+			for _, item := range found.result.Issues {
+				if item.GetUser().GetLogin() == "" {
+					continue
+				}
+				issues = append(issues, Issue{
+					Number: item.GetNumber(),
+					Author: item.GetUser().GetLogin(),
+					Repo:   repoName(item.GetRepositoryURL()),
+				})
 			}
-			issues = append(issues, Issue{
-				Number: item.GetNumber(),
-				Author: item.GetUser().GetLogin(),
-				Repo:   repoName(item.GetRepositoryURL()),
-			})
 		}
 
-		if resp == nil || resp.NextPage == 0 {
+		if found.resp == nil || found.resp.NextPage == 0 {
 			break
 		}
-		page = resp.NextPage
+		page = found.resp.NextPage
 	}
-	return issues, nil
+	return issues, total, nil
 }
 
 func (g *GitHub) searchIssuesPage(ctx context.Context, query string, page int) (*github.IssuesSearchResult, *github.Response, error) {
@@ -76,26 +89,21 @@ func (g *GitHub) searchIssuesPage(ctx context.Context, query string, page int) (
 // ListReviews returns the first page of reviews on a pull request.
 // Full pagination lands with the reviewers ranking.
 func (g *GitHub) ListReviews(ctx context.Context, owner, repo string, number int) ([]Review, error) {
-	for {
+	reviews, err := call(ctx, func() ([]*github.PullRequestReview, error) {
 		reviews, _, err := g.client.PullRequests.ListReviews(ctx, owner, repo, number, &github.ListOptions{
 			PerPage: 100,
 		})
-		if err != nil {
-			wait, retry := rateLimitWait(err, time.Now())
-			if !retry {
-				return nil, err
-			}
-			slog.Debug("rate limit", "wait", wait.String())
-			time.Sleep(wait)
-			continue
-		}
-
-		out := make([]Review, 0, len(reviews))
-		for _, review := range reviews {
-			out = append(out, Review{Author: review.GetUser().GetLogin()})
-		}
-		return out, nil
+		return reviews, err
+	})
+	if err != nil {
+		return nil, err
 	}
+
+	out := make([]Review, 0, len(reviews))
+	for _, review := range reviews {
+		out = append(out, Review{Author: review.GetUser().GetLogin()})
+	}
+	return out, nil
 }
 
 func repoName(repositoryURL string) string {

@@ -1,9 +1,11 @@
 package cmd
 
 import (
+	"context"
 	"fmt"
 	"log/slog"
 	"os"
+	"os/signal"
 
 	"github.com/rasecoiac03/github-rankings/internal/config"
 	"github.com/spf13/cobra"
@@ -14,9 +16,12 @@ var rootCmd = &cobra.Command{
 }
 
 func Execute() {
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
+	defer stop()
+
 	cfg := config.Load()
 	setupLogger(cfg.LogLevel)
-	if err := rootCmd.Execute(); err != nil {
+	if err := rootCmd.ExecuteContext(ctx); err != nil {
 		_, _ = fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)
 	}

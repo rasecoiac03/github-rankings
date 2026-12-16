@@ -28,6 +28,8 @@ github-rankings pulls --org my-org --date-range 2024-01-01..2024-01-31
 
 `--org` is required. `--date-range` uses `yyyy-MM-dd..yyyy-MM-dd` and is inclusive. Omit it to search without a creation date. `--user` limits the search to one author.
 
+A date range is a single search (`created:start..end`). GitHub search returns at most 1000 matches, so a range that would exceed that is split until each query fits. Ctrl+C cancels the command.
+
 The ranking is markdown on stdout. Logs go to stderr. `LOG_LEVEL` defaults to `info` (`debug`, `info`, `warn`, `error`).
 
 Pull requests matching `Snyk` are excluded from the search (`NOT Snyk` in the query).
