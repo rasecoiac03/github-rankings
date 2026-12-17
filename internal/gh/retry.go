@@ -21,6 +21,9 @@ func call[T any](ctx context.Context, fn func() (T, error)) (T, error) {
 		if !retry {
 			return value, err
 		}
+		if attempt == maxRateLimitAttempts {
+			break
+		}
 		slog.Debug("rate limit", "wait", wait.String(), "attempt", attempt)
 		if sleepErr := sleep(ctx, wait); sleepErr != nil {
 			return zero, sleepErr

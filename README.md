@@ -50,7 +50,7 @@ Rank reviewers in the same range. `--exclude-author` skips a review the pull req
 github-rankings reviewers --org my-org --date-range 2024-01-01..2024-01-31 --exclude-author
 ```
 
-Example:
+Example output from the fixture in `internal/output` (not a live GitHub query):
 
 ```text
 | user | count |
@@ -70,3 +70,25 @@ Example:
 github-rankings repos languages --org my-org
 github-rankings repos activity --org my-org --date-range 2024-01-01..2024-01-31
 ```
+
+## Flags
+
+| Command | Required | Other flags |
+| --- | --- | --- |
+| `pulls` | `--org` | `--user`, `--date-range`, `--exclude` (default `snyk`), `--get-reviews` |
+| `reviewers` | `--org`, `--date-range` | `--exclude` (default `snyk`), `--exclude-author` |
+| `repos languages` | `--org` | `--include-archived` |
+| `repos activity` | `--org`, `--date-range` | |
+| `version` | | |
+
+`--format` (`markdown`, `json`, or `csv`) and `--output` apply to every ranking command.
+
+## Design
+
+`cmd` parses flags and writes the ranking. `internal/app` decides what to count. `internal/gh` is the GitHub client behind an interface, so the flows are tested with a fake. `internal/rank` sorts rows (count descending, name ascending). `internal/output` renders markdown, JSON, and CSV. `internal/config` reads `GH_TOKEN` and `LOG_LEVEL` when the command runs. `internal/version` is the string set by `-ldflags` in a release build.
+
+Pull requests and commits use the Search API: one query can name the organization and the date range. Walking every repository would be a request per repo.
+
+Search returns at most 1000 matches. When the reported total is higher and the range covers more than one day, the range is split in half and both halves are queried again. A single day that still exceeds 1000 is kept as returned, and the command logs a warning. The same split is used for `created:` (pull requests) and `committer-date:` (commits).
+
+A primary rate limit waits until the reset time. A secondary limit waits for `Retry-After`, or 30 seconds when GitHub omits it. Each request is retried at most five times. The wait uses the command context, so Ctrl+C stops it. The HTTP client has no deadline of its own; a client-wide timeout would cut off that wait.

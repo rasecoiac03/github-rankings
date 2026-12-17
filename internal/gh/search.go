@@ -14,53 +14,109 @@ const dateLayout = "2006-01-02"
 // https://docs.github.com/en/rest/search/search#about-search
 const searchResultCap = 1000
 
+// searchPageSize matches the largest page the search API accepts.
+// maxSearchPages is 10: GitHub rejects anything past the first 1000 hits.
+const searchPageSize = 100
+const maxSearchPages = searchResultCap / searchPageSize
+
 type issueQuery func(ctx context.Context, query string) (items []Issue, total int, err error)
+
+// pageQuery fetches one search page. nextPage is 0 when this is the last page
+// that GitHub will return for the query.
+type pageQuery[T any] func(ctx context.Context, query string, page int) (items []T, total int, nextPage int, err error)
 
 // SearchCreatedRange searches baseQuery with created:from..to.
 // When GitHub reports more than 1000 matches and the range covers more than
 // one day, the range is split in half and both halves are searched again.
 func (g *GitHub) SearchCreatedRange(ctx context.Context, baseQuery string, from, to time.Time) ([]Issue, error) {
-	return searchCreatedRange(ctx, g.searchAll, baseQuery, from, to)
-}
-
-func searchCreatedRange(ctx context.Context, search issueQuery, baseQuery string, from, to time.Time) ([]Issue, error) {
-	return searchQualifiedRange(ctx, search, "created", baseQuery, from, to, func(item Issue) string {
+	return searchQualifiedRange(ctx, g.searchIssuePage, "created", baseQuery, from, to, func(item Issue) string {
 		return fmt.Sprintf("%s#%d", item.Repo, item.Number)
 	})
 }
 
-func searchQualifiedRange[T any](ctx context.Context, search func(context.Context, string) ([]T, int, error), qualifier, baseQuery string, from, to time.Time, key func(T) string) ([]T, error) {
+func searchCreatedRange(ctx context.Context, search issueQuery, baseQuery string, from, to time.Time) ([]Issue, error) {
+	return searchQualifiedRange(ctx, singlePage(search), "created", baseQuery, from, to, func(item Issue) string {
+		return fmt.Sprintf("%s#%d", item.Repo, item.Number)
+	})
+}
+
+func singlePage[T any](search func(context.Context, string) ([]T, int, error)) pageQuery[T] {
+	return func(ctx context.Context, query string, page int) ([]T, int, int, error) {
+		if page > 1 {
+			return nil, 0, 0, nil
+		}
+		items, total, err := search(ctx, query)
+		if err != nil {
+			return nil, 0, 0, err
+		}
+		return items, total, 0, nil
+	}
+}
+
+func searchQualifiedRange[T any](ctx context.Context, search pageQuery[T], qualifier, baseQuery string, from, to time.Time, key func(T) string) ([]T, error) {
 	if from.After(to) {
 		return nil, fmt.Errorf("date range start %s is after end %s", from.Format(dateLayout), to.Format(dateLayout))
 	}
 	return searchQualified(ctx, search, qualifier, baseQuery, from, to, key, map[string]struct{}{})
 }
 
-func searchQualified[T any](ctx context.Context, search func(context.Context, string) ([]T, int, error), qualifier, baseQuery string, from, to time.Time, key func(T) string, seen map[string]struct{}) ([]T, error) {
+func searchQualified[T any](ctx context.Context, search pageQuery[T], qualifier, baseQuery string, from, to time.Time, key func(T) string, seen map[string]struct{}) ([]T, error) {
 	query := fmt.Sprintf("%s %s:%s..%s", baseQuery, qualifier, from.Format(dateLayout), to.Format(dateLayout))
-	items, total, err := search(ctx, query)
-	if err != nil {
-		return nil, err
-	}
-
 	leftTo, rightFrom, canSplit := splitDateRange(from, to)
-	if total > searchResultCap && canSplit {
-		slog.Debug("search exceeded result cap, splitting range", "query", query, "total", total)
-		left, err := searchQualified(ctx, search, qualifier, baseQuery, from, leftTo, key, seen)
+
+	var items []T
+	total := 0
+	page := 1
+	for {
+		batch, pageTotal, next, err := search(ctx, query, page)
 		if err != nil {
 			return nil, err
 		}
-		right, err := searchQualified(ctx, search, qualifier, baseQuery, rightFrom, to, key, seen)
-		if err != nil {
-			return nil, err
+		total = pageTotal
+		// Page 11 is an error from GitHub. Split from the first page instead
+		// of walking a result set the API will refuse to finish.
+		if page == 1 && total > searchResultCap && canSplit {
+			slog.Debug("search exceeded result cap, splitting range", "query", query, "total", total)
+			left, err := searchQualified(ctx, search, qualifier, baseQuery, from, leftTo, key, seen)
+			if err != nil {
+				return nil, err
+			}
+			right, err := searchQualified(ctx, search, qualifier, baseQuery, rightFrom, to, key, seen)
+			if err != nil {
+				return nil, err
+			}
+			return append(left, right...), nil
 		}
-		return append(left, right...), nil
+		items = append(items, batch...)
+		if next <= page || next > maxSearchPages || len(items) >= searchResultCap || page >= maxSearchPages {
+			break
+		}
+		page = next
 	}
 
 	if total > searchResultCap {
 		slog.Warn("search results truncated at GitHub's 1000 result cap", "query", query, "total", total, "returned", len(items))
 	}
 	return unseen(items, seen, key), nil
+}
+
+func collectSearchPages[T any](ctx context.Context, query string, search pageQuery[T]) ([]T, int, error) {
+	var items []T
+	total := 0
+	page := 1
+	for {
+		batch, pageTotal, next, err := search(ctx, query, page)
+		if err != nil {
+			return nil, 0, err
+		}
+		total = pageTotal
+		items = append(items, batch...)
+		if next <= page || next > maxSearchPages || len(items) >= searchResultCap || page >= maxSearchPages {
+			break
+		}
+		page = next
+	}
+	return items, total, nil
 }
 
 func splitDateRange(from, to time.Time) (time.Time, time.Time, bool) {
