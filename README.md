@@ -1,14 +1,24 @@
 # github-rankings
 
+[![CI](https://github.com/rasecoiac03/github-rankings/actions/workflows/ci.yml/badge.svg)](https://github.com/rasecoiac03/github-rankings/actions/workflows/ci.yml)
+
 Rank activity in a GitHub organization over a date range.
 
 ## Install
+
+Requires Go 1.26 or newer.
 
 ```bash
 go install github.com/rasecoiac03/github-rankings@latest
 ```
 
-Requires Go 1.26 or newer.
+Tagged releases also publish binaries for Linux, macOS, and Windows (amd64 and arm64):
+
+https://github.com/rasecoiac03/github-rankings/releases
+
+```bash
+github-rankings version
+```
 
 ## Usage
 
