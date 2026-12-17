@@ -1,11 +1,7 @@
 package cmd
 
 import (
-	"fmt"
-	"os"
-
 	"github.com/rasecoiac03/github-rankings/internal/app"
-	"github.com/rasecoiac03/github-rankings/internal/output"
 	"github.com/spf13/cobra"
 )
 
@@ -67,10 +63,7 @@ func reposLanguagesExecute(cmd *cobra.Command, args []string) error {
 	if err != nil {
 		return err
 	}
-	if _, err := fmt.Fprintln(os.Stdout, output.Markdown("language", entries)); err != nil {
-		return err
-	}
-	return nil
+	return writeRanking(cmd, "language", entries)
 }
 
 func reposActivityExecute(cmd *cobra.Command, args []string) error {
@@ -94,8 +87,5 @@ func reposActivityExecute(cmd *cobra.Command, args []string) error {
 	if err != nil {
 		return err
 	}
-	if _, err := fmt.Fprintln(os.Stdout, output.Markdown("repo", entries)); err != nil {
-		return err
-	}
-	return nil
+	return writeRanking(cmd, "repo", entries)
 }

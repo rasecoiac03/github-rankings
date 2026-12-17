@@ -15,6 +15,11 @@ var rootCmd = &cobra.Command{
 	Use: "github-rankings",
 }
 
+func init() {
+	rootCmd.PersistentFlags().String("format", "markdown", "Output format: markdown, json, or csv")
+	rootCmd.PersistentFlags().String("output", "", "Write the ranking to this file instead of stdout")
+}
+
 func Execute() {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
 	defer stop()
