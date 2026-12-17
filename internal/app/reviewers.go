@@ -10,8 +10,7 @@ import (
 	"golang.org/x/sync/errgroup"
 )
 
-// reviewWorkers caps concurrent review fetches so a large org does not
-// trip GitHub's secondary rate limit.
+// Kept small. An unbounded fan-out trips GitHub's secondary rate limit on a big org.
 const reviewWorkers = 4
 
 // ReviewersOptions selects which reviews to rank.

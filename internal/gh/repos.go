@@ -8,7 +8,7 @@ import (
 	"github.com/google/go-github/v93/github"
 )
 
-// ListOrgRepos returns every repository in the organization.
+// ListOrgRepos returns the repositories in the organization.
 func (g *GitHub) ListOrgRepos(ctx context.Context, org string) ([]Repo, error) {
 	repos := []Repo{}
 	page := 1
@@ -51,7 +51,7 @@ type repoPage struct {
 }
 
 // SearchCommitsRange searches baseQuery with committer-date:from..to.
-// Ranges over GitHub's 1000-result cap are split the same way as issue search.
+// The 1000-hit split is the same one used for issues.
 func (g *GitHub) SearchCommitsRange(ctx context.Context, baseQuery string, from, to time.Time) ([]Commit, error) {
 	return searchQualifiedRange(ctx, g.searchCommitPage, "committer-date", baseQuery, from, to, func(item Commit) string {
 		return item.Repo + "#" + item.SHA

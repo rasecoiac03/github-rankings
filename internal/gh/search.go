@@ -9,25 +9,19 @@ import (
 
 const dateLayout = "2006-01-02"
 
-// searchResultCap is the most matches one GitHub search query will return.
-// Totals above this are incomplete unless the query is split into a smaller range.
+// GitHub search returns at most 1000 hits. Page 11 is an error.
 // https://docs.github.com/en/rest/search/search#about-search
 const searchResultCap = 1000
-
-// searchPageSize matches the largest page the search API accepts.
-// maxSearchPages is 10: GitHub rejects anything past the first 1000 hits.
 const searchPageSize = 100
 const maxSearchPages = searchResultCap / searchPageSize
 
 type issueQuery func(ctx context.Context, query string) (items []Issue, total int, err error)
 
-// pageQuery fetches one search page. nextPage is 0 when this is the last page
-// that GitHub will return for the query.
+// pageQuery fetches one search page. nextPage is 0 when there is nothing further GitHub will return.
 type pageQuery[T any] func(ctx context.Context, query string, page int) (items []T, total int, nextPage int, err error)
 
 // SearchCreatedRange searches baseQuery with created:from..to.
-// When GitHub reports more than 1000 matches and the range covers more than
-// one day, the range is split in half and both halves are searched again.
+// A total over 1000 splits the range when it covers more than one day.
 func (g *GitHub) SearchCreatedRange(ctx context.Context, baseQuery string, from, to time.Time) ([]Issue, error) {
 	return searchQualifiedRange(ctx, g.searchIssuePage, "created", baseQuery, from, to, func(item Issue) string {
 		return fmt.Sprintf("%s#%d", item.Repo, item.Number)
@@ -73,8 +67,7 @@ func searchQualified[T any](ctx context.Context, search pageQuery[T], qualifier,
 			return nil, err
 		}
 		total = pageTotal
-		// Page 11 is an error from GitHub. Split from the first page instead
-		// of walking a result set the API will refuse to finish.
+		// Already over the cap. Split from this page; fetching the rest dies on page 11.
 		if page == 1 && total > searchResultCap && canSplit {
 			slog.Debug("search exceeded result cap, splitting range", "query", query, "total", total)
 			left, err := searchQualified(ctx, search, qualifier, baseQuery, from, leftTo, key, seen)

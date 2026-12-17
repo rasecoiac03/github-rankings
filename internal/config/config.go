@@ -2,14 +2,13 @@ package config
 
 import "os"
 
-// Config is the process configuration read from the environment.
+// Config is what the process read from the environment.
 type Config struct {
 	Token    string
 	LogLevel string
 }
 
-// Load reads configuration when the command runs.
-// LOG_LEVEL defaults to info. GH_TOKEN has no default.
+// Load reads GH_TOKEN and LOG_LEVEL. LOG_LEVEL defaults to info.
 func Load() Config {
 	level := os.Getenv("LOG_LEVEL")
 	if level == "" {
