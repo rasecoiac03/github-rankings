@@ -10,8 +10,7 @@ import (
 	"github.com/rasecoiac03/github-rankings/internal/rank"
 )
 
-// Write renders entries in format to w.
-// format is markdown, json, or csv. markdown is the default.
+// Write renders entries as markdown, json, or csv. An empty format is markdown.
 func Write(w io.Writer, format, column string, entries []rank.Entry) error {
 	switch format {
 	case "", "markdown":

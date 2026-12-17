@@ -2,55 +2,40 @@
 
 [![CI](https://github.com/rasecoiac03/github-rankings/actions/workflows/ci.yml/badge.svg)](https://github.com/rasecoiac03/github-rankings/actions/workflows/ci.yml)
 
-Rank activity in a GitHub organization over a date range.
+Rank pull requests, reviews, and repos in a GitHub org.
 
 ## Install
 
-Requires Go 1.26 or newer.
+Go 1.26 or newer.
 
 ```bash
 go install github.com/rasecoiac03/github-rankings@latest
 ```
 
-Tagged releases also publish binaries for Linux, macOS, and Windows (amd64 and arm64):
-
-https://github.com/rasecoiac03/github-rankings/releases
-
-```bash
-github-rankings version
-```
+Release binaries (linux, macOS, windows; amd64 and arm64) are on the [releases page](https://github.com/rasecoiac03/github-rankings/releases). `github-rankings version` prints `dev` for a local build.
 
 ## Usage
 
-Export a GitHub token that can read the organization:
+Set a token that can read the org. If `GH_TOKEN` is empty the command exits before calling GitHub.
 
 ```bash
 export GH_TOKEN=github_pat_...
-```
-
-`GH_TOKEN` is required. The command exits before calling GitHub when it is unset.
-
-Rank pull request authors:
-
-```bash
 github-rankings pulls --org my-org --date-range 2024-01-01..2024-01-31
 ```
 
-`--org` is required. `--date-range` uses `yyyy-MM-dd..yyyy-MM-dd` and is inclusive. Omit it to search without a creation date. `--user` limits the search to one author.
+`--date-range` is inclusive, `yyyy-MM-dd..yyyy-MM-dd`. On `pulls` you can omit it. `--user` keeps a single author.
 
-A date range is a single search (`created:start..end`). GitHub search returns at most 1000 matches, so a range that would exceed that is split until each query fits. Ctrl+C cancels the command.
+The table goes to stdout as markdown. `--format json` and `--format csv` are the other two, and `--output` writes a file instead. Logs go to stderr. `LOG_LEVEL` defaults to `info`.
 
-The ranking is markdown on stdout. `--format` also accepts `json` and `csv`. `--output` writes that ranking to a file instead. Logs go to stderr. `LOG_LEVEL` defaults to `info` (`debug`, `info`, `warn`, `error`).
+`--exclude` drops logins from the result. The default is `snyk`, mostly to keep the bot out. Pass it again for someone else: `--exclude snyk --exclude dependabot`.
 
-`--exclude` drops logins from the ranking. The default is `snyk`. Pass the flag again to exclude someone else (`--exclude snyk --exclude dependabot`).
-
-Rank reviewers in the same range. `--exclude-author` skips a review the pull request author left on their own pull request:
+Same window for reviewers. `--exclude-author` skips a review the PR author left on their own PR.
 
 ```bash
 github-rankings reviewers --org my-org --date-range 2024-01-01..2024-01-31 --exclude-author
 ```
 
-Example output from the fixture in `internal/output` (not a live GitHub query):
+Sample from the fixture in `internal/output` (not a live GitHub query):
 
 ```text
 | user | count |
@@ -59,17 +44,14 @@ Example output from the fixture in `internal/output` (not a live GitHub query):
 | bob | 4 |
 ```
 
-## Commands
-
-- `pulls` — pull requests by author
-- `reviewers` — reviews by reviewer. Requires `--date-range`.
-- `repos languages` — repositories by primary language. Archived repositories are skipped unless `--include-archived` is set.
-- `repos activity` — repositories by commits in `--date-range` (change frequency).
+Repos by language, and by commits in the range:
 
 ```bash
 github-rankings repos languages --org my-org
 github-rankings repos activity --org my-org --date-range 2024-01-01..2024-01-31
 ```
+
+`repos languages` skips archived repos unless you pass `--include-archived`.
 
 ## Flags
 
@@ -81,14 +63,12 @@ github-rankings repos activity --org my-org --date-range 2024-01-01..2024-01-31
 | `repos activity` | `--org`, `--date-range` | |
 | `version` | | |
 
-`--format` (`markdown`, `json`, or `csv`) and `--output` apply to every ranking command.
+`--format` and `--output` work on every ranking command.
 
-## Design
+## Notes
 
-`cmd` parses flags and writes the ranking. `internal/app` decides what to count. `internal/gh` is the GitHub client behind an interface, so the flows are tested with a fake. `internal/rank` sorts rows (count descending, name ascending). `internal/output` renders markdown, JSON, and CSV. `internal/config` reads `GH_TOKEN` and `LOG_LEVEL` when the command runs. `internal/version` is the string set by `-ldflags` in a release build.
+PRs and commits go through search (`created:` and `committer-date:`), one query for the org and the range. Listing every repo would be a request per repo.
 
-Pull requests and commits use the Search API: one query can name the organization and the date range. Walking every repository would be a request per repo.
+GitHub only gives back the first 1000 hits, and page 11 is an error. When the total is higher and the range is longer than a day, the range is split in half and both halves are searched again. A single day that is still over 1000 comes back truncated, with a warning.
 
-Search returns at most 1000 matches. When the reported total is higher and the range covers more than one day, the range is split in half and both halves are queried again. A single day that still exceeds 1000 is kept as returned, and the command logs a warning. The same split is used for `created:` (pull requests) and `committer-date:` (commits).
-
-A primary rate limit waits until the reset time. A secondary limit waits for `Retry-After`, or 30 seconds when GitHub omits it. Each request is retried at most five times. The wait uses the command context, so Ctrl+C stops it. The HTTP client has no deadline of its own; a client-wide timeout would cut off that wait.
+A primary rate limit sleeps until reset. A secondary one uses `Retry-After`, or 30s when the header is missing. After five tries it stops. Ctrl+C cancels the sleep. The HTTP client has no timeout of its own, or that timeout would cut the wait short.

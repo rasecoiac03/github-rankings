@@ -7,8 +7,7 @@ import (
 	"time"
 )
 
-// maxRateLimitAttempts bounds how many times one request is retried after
-// GitHub asks us to wait. Without a cap a long reset would retry forever.
+// Stop after this many rate-limit waits. A long reset would otherwise spin.
 const maxRateLimitAttempts = 5
 
 func call[T any](ctx context.Context, fn func() (T, error)) (T, error) {

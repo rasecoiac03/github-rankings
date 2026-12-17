@@ -9,16 +9,13 @@ import (
 	"github.com/google/go-github/v93/github"
 )
 
-// GitHub calls the GitHub REST and search APIs.
-// The HTTP client has no overall timeout: pagination and rate-limit waits
-// must be allowed to finish. Each API call uses the context it is given.
+// GitHub talks to the REST API. There is no client timeout: a rate-limit
+// sleep has to be allowed to finish. Cancel via the request context.
 type GitHub struct {
 	client *github.Client
 }
 
 // New returns a client authenticated with token.
-// The HTTP client has no deadline of its own. Callers pass a context per
-// request so a rate-limit wait is not aborted by a client-wide timeout.
 func New(token string) (*GitHub, error) {
 	client, err := github.NewClient(github.WithAuthToken(token))
 	if err != nil {
@@ -27,7 +24,7 @@ func New(token string) (*GitHub, error) {
 	return &GitHub{client: client}, nil
 }
 
-// SearchIssues returns every issue matching query, following pagination.
+// SearchIssues returns issues matching query. Pages past the first 1000 hits are not requested.
 func (g *GitHub) SearchIssues(ctx context.Context, query string) ([]Issue, error) {
 	issues, _, err := collectSearchPages(ctx, query, g.searchIssuePage)
 	return issues, err
@@ -82,7 +79,7 @@ func (g *GitHub) searchIssuesPage(ctx context.Context, query string, page int) (
 	})
 }
 
-// ListReviews returns every review on a pull request, following pagination.
+// ListReviews returns the reviews on a pull request.
 func (g *GitHub) ListReviews(ctx context.Context, owner, repo string, number int) ([]Review, error) {
 	out := []Review{}
 	page := 1
