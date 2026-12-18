@@ -3,7 +3,9 @@ package app
 import (
 	"context"
 	"fmt"
+	"io"
 	"log/slog"
+	"os"
 	"strings"
 	"sync"
 	"time"
@@ -15,6 +17,9 @@ import (
 
 // Kept small. An unbounded fan-out trips GitHub's secondary rate limit on a big org.
 const reviewWorkers = 4
+
+// reviewProgress receives "reviews done/total" lines. Stderr, so the ranking on stdout stays clean.
+var reviewProgress io.Writer = os.Stderr
 
 // ReviewersOptions selects which reviews to rank.
 type ReviewersOptions struct {
@@ -38,28 +43,36 @@ func Reviewers(ctx context.Context, client gh.Client, opts ReviewersOptions) ([]
 		return nil, err
 	}
 
-	var mu sync.Mutex
-	counts := map[string]int{}
-	seen := map[string]struct{}{}
-	group, ctx := errgroup.WithContext(ctx)
-	group.SetLimit(reviewWorkers)
-
+	var jobs []gh.Issue
 	for _, issue := range issues {
 		if issue.Repo == "" || issue.Number == 0 {
 			continue
 		}
+		jobs = append(jobs, issue)
+	}
+
+	var mu sync.Mutex
+	counts := map[string]int{}
+	seen := map[string]struct{}{}
+	done := 0
+	group, ctx := errgroup.WithContext(ctx)
+	group.SetLimit(reviewWorkers)
+
+	for _, issue := range jobs {
 		issue := issue
 		group.Go(func() error {
 			reviews, err := client.ListReviews(ctx, opts.Org, issue.Repo, issue.Number)
 			if gh.IsNotFound(err) {
 				slog.Warn("skipping missing pull request", "pr", fmt.Sprintf("%s/%s#%d", opts.Org, issue.Repo, issue.Number))
-				return nil
-			}
-			if err != nil {
-				return err
+				err = nil
 			}
 			mu.Lock()
 			defer mu.Unlock()
+			done++
+			_, _ = fmt.Fprintf(reviewProgress, "reviews %d/%d\n", done, len(jobs))
+			if err != nil {
+				return err
+			}
 			for _, review := range reviews {
 				if !reviewCounts(review, from, to) || excluded(review.Author, opts.Exclude) {
 					continue

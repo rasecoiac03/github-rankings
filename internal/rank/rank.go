@@ -22,3 +22,12 @@ func FromCounts(counts map[string]int) []Entry {
 	})
 	return entries
 }
+
+// Top keeps the first n rows. n <= 0 keeps every row. Ties keep the order
+// FromCounts already produced: count descending, then name ascending.
+func Top(entries []Entry, n int) []Entry {
+	if n <= 0 || n >= len(entries) {
+		return entries
+	}
+	return entries[:n]
+}

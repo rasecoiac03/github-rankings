@@ -18,6 +18,13 @@ func writeRanking(cmd *cobra.Command, column string, entries []rank.Entry) error
 	if err != nil {
 		return err
 	}
+	if cmd.Flags().Lookup("top") != nil {
+		top, err := cmd.Flags().GetInt("top")
+		if err != nil {
+			return err
+		}
+		entries = rank.Top(entries, top)
+	}
 	if path == "" {
 		return output.Write(os.Stdout, format, column, entries)
 	}
