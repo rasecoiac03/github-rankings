@@ -43,6 +43,15 @@ func pullRequestQuery(org, user string, exclude []string) string {
 	return query
 }
 
+// inDateRange reports whether t falls on a UTC day from start through end, inclusive.
+func inDateRange(t, from, to time.Time) bool {
+	if t.IsZero() {
+		return false
+	}
+	day := time.Date(t.UTC().Year(), t.UTC().Month(), t.UTC().Day(), 0, 0, 0, 0, time.UTC)
+	return !day.Before(from) && !day.After(to)
+}
+
 func excluded(login string, list []string) bool {
 	for _, item := range list {
 		if strings.EqualFold(login, strings.TrimSpace(item)) {

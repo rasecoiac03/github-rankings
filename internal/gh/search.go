@@ -28,6 +28,14 @@ func (g *GitHub) SearchCreatedRange(ctx context.Context, baseQuery string, from,
 	})
 }
 
+// SearchUpdatedRange searches baseQuery with updated:from..to.
+// Used to find pull requests that were touched in the window, including ones opened earlier.
+func (g *GitHub) SearchUpdatedRange(ctx context.Context, baseQuery string, from, to time.Time) ([]Issue, error) {
+	return searchQualifiedRange(ctx, g.searchIssuePage, "updated", baseQuery, from, to, func(item Issue) string {
+		return fmt.Sprintf("%s#%d", item.Repo, item.Number)
+	})
+}
+
 func searchCreatedRange(ctx context.Context, search issueQuery, baseQuery string, from, to time.Time) ([]Issue, error) {
 	return searchQualifiedRange(ctx, singlePage(search), "created", baseQuery, from, to, func(item Issue) string {
 		return fmt.Sprintf("%s#%d", item.Repo, item.Number)

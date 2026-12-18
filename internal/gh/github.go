@@ -98,7 +98,11 @@ func (g *GitHub) ListReviews(ctx context.Context, owner, repo string, number int
 			return nil, err
 		}
 		for _, review := range found.reviews {
-			out = append(out, Review{Author: review.GetUser().GetLogin()})
+			out = append(out, Review{
+				Author:      review.GetUser().GetLogin(),
+				State:       review.GetState(),
+				SubmittedAt: review.GetSubmittedAt().Time,
+			})
 		}
 		if found.resp == nil || found.resp.NextPage == 0 {
 			break

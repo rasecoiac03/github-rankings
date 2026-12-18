@@ -2,8 +2,11 @@ package app
 
 import (
 	"context"
+	"fmt"
+	"log/slog"
 	"strings"
 	"sync"
+	"time"
 
 	"github.com/rasecoiac03/github-rankings/internal/gh"
 	"github.com/rasecoiac03/github-rankings/internal/rank"
@@ -21,19 +24,23 @@ type ReviewersOptions struct {
 	ExcludeAuthor bool
 }
 
-// Reviewers ranks people by how many pull request reviews they left.
+// Reviewers ranks people by pull requests they reviewed in the date range.
+// A person counts once per pull request, and only for a review submitted on a day in the range.
 func Reviewers(ctx context.Context, client gh.Client, opts ReviewersOptions) ([]rank.Entry, error) {
-	issues, err := searchPullRequests(ctx, client, PullsOptions{
-		Org:       opts.Org,
-		DateRange: opts.DateRange,
-		Exclude:   opts.Exclude,
-	})
+	from, to, err := parseDateRange(opts.DateRange)
+	if err != nil {
+		return nil, err
+	}
+	query := pullRequestQuery(opts.Org, "", opts.Exclude)
+	slog.Debug("search updated pull requests", "query", query, "from", from.Format(dateLayout), "to", to.Format(dateLayout))
+	issues, err := client.SearchUpdatedRange(ctx, query, from, to)
 	if err != nil {
 		return nil, err
 	}
 
 	var mu sync.Mutex
 	counts := map[string]int{}
+	seen := map[string]struct{}{}
 	group, ctx := errgroup.WithContext(ctx)
 	group.SetLimit(reviewWorkers)
 
@@ -50,12 +57,17 @@ func Reviewers(ctx context.Context, client gh.Client, opts ReviewersOptions) ([]
 			mu.Lock()
 			defer mu.Unlock()
 			for _, review := range reviews {
-				if review.Author == "" || excluded(review.Author, opts.Exclude) {
+				if !reviewCounts(review, from, to) || excluded(review.Author, opts.Exclude) {
 					continue
 				}
 				if opts.ExcludeAuthor && strings.EqualFold(review.Author, issue.Author) {
 					continue
 				}
+				key := fmt.Sprintf("%s\n%s#%d", review.Author, issue.Repo, issue.Number)
+				if _, ok := seen[key]; ok {
+					continue
+				}
+				seen[key] = struct{}{}
 				counts[review.Author]++
 			}
 			return nil
@@ -65,4 +77,16 @@ func Reviewers(ctx context.Context, client gh.Client, opts ReviewersOptions) ([]
 		return nil, err
 	}
 	return rank.FromCounts(counts), nil
+}
+
+func reviewCounts(review gh.Review, from, to time.Time) bool {
+	if review.Author == "" || !inDateRange(review.SubmittedAt, from, to) {
+		return false
+	}
+	switch strings.ToUpper(review.State) {
+	case "APPROVED", "CHANGES_REQUESTED", "COMMENTED":
+		return true
+	default:
+		return false
+	}
 }

@@ -29,7 +29,7 @@ The table goes to stdout as markdown. `--format json` and `--format csv` are the
 
 `--exclude` drops logins from the result. The default is `snyk`, mostly to keep the bot out. Pass it again for someone else: `--exclude snyk --exclude dependabot`.
 
-Same window for reviewers. `--exclude-author` skips a review the PR author left on their own PR.
+`pulls` uses the day the pull request was opened. `reviewers` uses the day the review was submitted, so an older pull request updated in the window still counts. One person counts once per pull request. Pending and dismissed reviews are left out. `--exclude-author` skips a review the author left on their own pull request.
 
 ```bash
 github-rankings reviewers --org my-org --date-range 2024-01-01..2024-01-31 --exclude-author

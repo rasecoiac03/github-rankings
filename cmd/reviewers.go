@@ -8,7 +8,7 @@ import (
 var reviewersCmd = &cobra.Command{
 	Use:   "reviewers",
 	Short: "Rank pull request reviewers",
-	Long:  `Rank people by how many reviews they left on pull requests in a date range.`,
+	Long:  `Rank people by pull requests they reviewed in a date range. One person counts once per pull request.`,
 	RunE:  reviewersExecute,
 }
 
