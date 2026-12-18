@@ -1,6 +1,7 @@
 package app
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"strings"
@@ -85,6 +86,34 @@ func TestReviewersReturnsReviewError(t *testing.T) {
 	})
 	if !errors.Is(err, fake.reviewErr) {
 		t.Fatalf("err = %v", err)
+	}
+}
+
+func TestReviewersPrintsProgress(t *testing.T) {
+	var buf bytes.Buffer
+	previous := reviewProgress
+	reviewProgress = &buf
+	t.Cleanup(func() { reviewProgress = previous })
+
+	fake := &fakeClient{
+		ranged: []gh.Issue{
+			{Number: 1, Author: "amy", Repo: "widgets"},
+			{Number: 2, Author: "bob", Repo: "widgets"},
+		},
+		reviews: map[string][]gh.Review{
+			"acme/widgets#1": {reviewOn("cara", "APPROVED", "2024-01-01")},
+			"acme/widgets#2": {reviewOn("dee", "APPROVED", "2024-01-01")},
+		},
+	}
+	if _, err := Reviewers(context.Background(), fake, ReviewersOptions{
+		Org:       "acme",
+		DateRange: "2024-01-01..2024-01-02",
+	}); err != nil {
+		t.Fatal(err)
+	}
+	got := buf.String()
+	if !strings.Contains(got, "reviews 1/2\n") || !strings.Contains(got, "reviews 2/2\n") {
+		t.Fatalf("progress = %q", got)
 	}
 }
 

@@ -28,3 +28,27 @@ func TestWriteRankingFile(t *testing.T) {
 		t.Fatalf("file = %q, want %q", data, want)
 	}
 }
+
+func TestWriteRankingTop(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "ranking.csv")
+	command := &cobra.Command{}
+	command.Flags().String("format", "csv", "")
+	command.Flags().String("output", path, "")
+	command.Flags().Int("top", 1, "")
+
+	err := writeRanking(command, "user", []rank.Entry{
+		{Name: "amy", Count: 3},
+		{Name: "bob", Count: 1},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	data, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := "user,count\namy,3\n"
+	if string(data) != want {
+		t.Fatalf("file = %q, want %q", data, want)
+	}
+}

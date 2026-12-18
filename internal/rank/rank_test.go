@@ -23,4 +23,12 @@ func TestFromCountsOrdersByCountThenName(t *testing.T) {
 			t.Fatalf("entry %d = %+v, want %+v", i, got[i], want[i])
 		}
 	}
+
+	top := Top(got, 1)
+	if len(top) != 1 || top[0].Name != "amy" {
+		t.Fatalf("top = %+v", top)
+	}
+	if len(Top(got, 0)) != len(got) {
+		t.Fatal("zero keeps every row")
+	}
 }

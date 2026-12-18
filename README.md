@@ -63,7 +63,9 @@ github-rankings repos activity --org my-org --date-range 2024-01-01..2024-01-31
 | `repos activity` | `--org`, `--date-range` | |
 | `version` | | |
 
-`--format` and `--output` work on every ranking command.
+`--format`, `--output`, and `--top` work on every ranking command. `--top 10` keeps the first ten rows. The default, `0`, keeps all of them.
+
+`reviewers` prints `reviews 40/900` on stderr while it fetches, so a long run is not silent. The ranking itself stays on stdout.
 
 ## Notes
 

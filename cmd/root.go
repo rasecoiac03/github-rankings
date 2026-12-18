@@ -6,6 +6,7 @@ import (
 	"log/slog"
 	"os"
 	"os/signal"
+	"syscall"
 
 	"github.com/rasecoiac03/github-rankings/internal/config"
 	"github.com/spf13/cobra"
@@ -18,10 +19,11 @@ var rootCmd = &cobra.Command{
 func init() {
 	rootCmd.PersistentFlags().String("format", "markdown", "Output format: markdown, json, or csv")
 	rootCmd.PersistentFlags().String("output", "", "Write the ranking to this file instead of stdout")
+	rootCmd.PersistentFlags().Int("top", 0, "Keep this many rows. 0 keeps all of them")
 }
 
 func Execute() {
-	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
 	cfg := config.Load()
