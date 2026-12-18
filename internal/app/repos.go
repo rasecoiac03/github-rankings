@@ -2,6 +2,7 @@ package app
 
 import (
 	"context"
+	"fmt"
 	"log/slog"
 
 	"github.com/rasecoiac03/github-rankings/internal/gh"
@@ -14,6 +15,7 @@ const unknownLanguage = "Unknown"
 type LanguagesOptions struct {
 	Org             string
 	IncludeArchived bool
+	IncludeForks    bool
 }
 
 // Languages ranks primary languages by how many repositories use them.
@@ -27,6 +29,9 @@ func Languages(ctx context.Context, client gh.Client, opts LanguagesOptions) ([]
 	counts := map[string]int{}
 	for _, repo := range repos {
 		if repo.Archived && !opts.IncludeArchived {
+			continue
+		}
+		if repo.Fork && !opts.IncludeForks {
 			continue
 		}
 		language := repo.Language
@@ -50,7 +55,7 @@ func Activity(ctx context.Context, client gh.Client, opts ActivityOptions) ([]ra
 	if err != nil {
 		return nil, err
 	}
-	query := "org:" + opts.Org
+	query := fmt.Sprintf("org:%s fork:false", opts.Org)
 	slog.Debug("search commits", "query", query, "from", from.Format(dateLayout), "to", to.Format(dateLayout))
 	commits, err := client.SearchCommitsRange(ctx, query, from, to)
 	if err != nil {

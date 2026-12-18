@@ -51,6 +51,10 @@ func Reviewers(ctx context.Context, client gh.Client, opts ReviewersOptions) ([]
 		issue := issue
 		group.Go(func() error {
 			reviews, err := client.ListReviews(ctx, opts.Org, issue.Repo, issue.Number)
+			if gh.IsNotFound(err) {
+				slog.Warn("skipping missing pull request", "pr", fmt.Sprintf("%s/%s#%d", opts.Org, issue.Repo, issue.Number))
+				return nil
+			}
 			if err != nil {
 				return err
 			}
