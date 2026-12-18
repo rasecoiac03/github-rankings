@@ -17,7 +17,6 @@ func init() {
 	pullsCmd.Flags().String("user", "", "username")
 	pullsCmd.Flags().String("date-range", "", "Date range, format: yyyy-MM-dd..yyyy-MM-dd")
 	pullsCmd.Flags().StringSlice("exclude", []string{"snyk"}, "logins to exclude")
-	pullsCmd.Flags().Bool("get-reviews", false, "Log reviewers for each pull request")
 	if err := pullsCmd.MarkFlagRequired("org"); err != nil {
 		panic(err)
 	}
@@ -42,21 +41,16 @@ func pullsExecute(cmd *cobra.Command, args []string) error {
 	if err != nil {
 		return err
 	}
-	includeReviews, err := cmd.Flags().GetBool("get-reviews")
-	if err != nil {
-		return err
-	}
 	exclude, err := cmd.Flags().GetStringSlice("exclude")
 	if err != nil {
 		return err
 	}
 
 	entries, err := app.Pulls(cmd.Context(), client, app.PullsOptions{
-		Org:            org,
-		User:           user,
-		DateRange:      dateRange,
-		IncludeReviews: includeReviews,
-		Exclude:        exclude,
+		Org:       org,
+		User:      user,
+		DateRange: dateRange,
+		Exclude:   exclude,
 	})
 	if err != nil {
 		return err

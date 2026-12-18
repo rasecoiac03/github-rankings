@@ -51,15 +51,15 @@ github-rankings repos languages --org my-org
 github-rankings repos activity --org my-org --date-range 2024-01-01..2024-01-31
 ```
 
-`repos languages` skips archived repos unless you pass `--include-archived`.
+`repos languages` skips archived repos unless you pass `--include-archived`, and skips forks unless you pass `--include-forks`. `repos activity` leaves forks out. A missing pull request is skipped with a warning; other review errors still stop the command.
 
 ## Flags
 
 | Command | Required | Other flags |
 | --- | --- | --- |
-| `pulls` | `--org` | `--user`, `--date-range`, `--exclude` (default `snyk`), `--get-reviews` |
+| `pulls` | `--org` | `--user`, `--date-range`, `--exclude` (default `snyk`) |
 | `reviewers` | `--org`, `--date-range` | `--exclude` (default `snyk`), `--exclude-author` |
-| `repos languages` | `--org` | `--include-archived` |
+| `repos languages` | `--org` | `--include-archived`, `--include-forks` |
 | `repos activity` | `--org`, `--date-range` | |
 | `version` | | |
 

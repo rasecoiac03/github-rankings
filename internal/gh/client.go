@@ -24,6 +24,7 @@ type Repo struct {
 	Name     string
 	Language string
 	Archived bool
+	Fork     bool
 }
 
 // Commit is one commit returned by commit search.

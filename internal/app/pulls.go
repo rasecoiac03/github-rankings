@@ -10,11 +10,10 @@ import (
 
 // PullsOptions selects which pull requests to rank.
 type PullsOptions struct {
-	Org            string
-	User           string
-	DateRange      string
-	IncludeReviews bool
-	Exclude        []string
+	Org       string
+	User      string
+	DateRange string
+	Exclude   []string
 }
 
 // Pulls ranks pull request authors for an organization.
@@ -30,18 +29,6 @@ func Pulls(ctx context.Context, client gh.Client, opts PullsOptions) ([]rank.Ent
 			continue
 		}
 		counts[issue.Author]++
-		if !opts.IncludeReviews || issue.Repo == "" || issue.Number == 0 {
-			continue
-		}
-		reviews, err := client.ListReviews(ctx, opts.Org, issue.Repo, issue.Number)
-		if err != nil {
-			return nil, err
-		}
-		for _, review := range reviews {
-			if review.Author != "" {
-				slog.Debug("reviewed by", "user", review.Author)
-			}
-		}
 	}
 
 	return rank.FromCounts(counts), nil

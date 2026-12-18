@@ -25,6 +25,7 @@ var reposActivityCmd = &cobra.Command{
 func init() {
 	reposLanguagesCmd.Flags().String("org", "", "Github organization")
 	reposLanguagesCmd.Flags().Bool("include-archived", false, "Count archived repositories")
+	reposLanguagesCmd.Flags().Bool("include-forks", false, "Count forked repositories")
 	if err := reposLanguagesCmd.MarkFlagRequired("org"); err != nil {
 		panic(err)
 	}
@@ -55,10 +56,15 @@ func reposLanguagesExecute(cmd *cobra.Command, args []string) error {
 	if err != nil {
 		return err
 	}
+	includeForks, err := cmd.Flags().GetBool("include-forks")
+	if err != nil {
+		return err
+	}
 
 	entries, err := app.Languages(cmd.Context(), client, app.LanguagesOptions{
 		Org:             org,
 		IncludeArchived: includeArchived,
+		IncludeForks:    includeForks,
 	})
 	if err != nil {
 		return err

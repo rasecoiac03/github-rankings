@@ -35,6 +35,7 @@ func (g *GitHub) ListOrgRepos(ctx context.Context, org string) ([]Repo, error) {
 				Name:     repo.GetName(),
 				Language: repo.GetLanguage(),
 				Archived: repo.GetArchived(),
+				Fork:     repo.GetFork(),
 			})
 		}
 		if found.resp == nil || found.resp.NextPage == 0 {

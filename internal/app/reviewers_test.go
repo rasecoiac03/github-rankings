@@ -88,6 +88,29 @@ func TestReviewersReturnsReviewError(t *testing.T) {
 	}
 }
 
+func TestReviewersSkipsMissingPullRequest(t *testing.T) {
+	fake := &fakeClient{
+		ranged: []gh.Issue{
+			{Number: 1, Author: "amy", Repo: "gone"},
+			{Number: 2, Author: "bob", Repo: "widgets"},
+		},
+		missing: map[string]bool{"acme/gone#1": true},
+		reviews: map[string][]gh.Review{
+			"acme/widgets#2": {reviewOn("cara", "APPROVED", "2024-01-15")},
+		},
+	}
+	entries, err := Reviewers(context.Background(), fake, ReviewersOptions{
+		Org:       "acme",
+		DateRange: "2024-01-01..2024-01-31",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(entries) != 1 || entries[0].Name != "cara" || entries[0].Count != 1 {
+		t.Fatalf("entries = %+v", entries)
+	}
+}
+
 func TestReviewersRequiresDateRange(t *testing.T) {
 	_, err := Reviewers(context.Background(), &fakeClient{}, ReviewersOptions{
 		Org:       "acme",
