@@ -29,6 +29,11 @@ func (f *fakeClient) SearchCreatedRange(_ context.Context, baseQuery string, _, 
 	return f.ranged, nil
 }
 
+func (f *fakeClient) SearchUpdatedRange(_ context.Context, baseQuery string, _, _ time.Time) ([]gh.Issue, error) {
+	f.calls = append(f.calls, "updated:"+baseQuery)
+	return f.ranged, nil
+}
+
 func (f *fakeClient) SearchCommitsRange(_ context.Context, _ string, _, _ time.Time) ([]gh.Commit, error) {
 	return f.commits, nil
 }

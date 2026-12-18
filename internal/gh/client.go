@@ -14,7 +14,9 @@ type Issue struct {
 
 // Review is one review on a pull request.
 type Review struct {
-	Author string
+	Author      string
+	State       string
+	SubmittedAt time.Time
 }
 
 // Repo is a repository in an organization.
@@ -34,6 +36,7 @@ type Commit struct {
 type Client interface {
 	SearchIssues(ctx context.Context, query string) ([]Issue, error)
 	SearchCreatedRange(ctx context.Context, baseQuery string, from, to time.Time) ([]Issue, error)
+	SearchUpdatedRange(ctx context.Context, baseQuery string, from, to time.Time) ([]Issue, error)
 	SearchCommitsRange(ctx context.Context, baseQuery string, from, to time.Time) ([]Commit, error)
 	ListReviews(ctx context.Context, owner, repo string, number int) ([]Review, error)
 	ListOrgRepos(ctx context.Context, org string) ([]Repo, error)
