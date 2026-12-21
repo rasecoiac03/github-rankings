@@ -129,6 +129,39 @@ func Load(ctx context.Context, client gh.Client, opts LoadOptions) (LoadReport, 
 	return report, nil
 }
 
+// LoadCompare is the load report for the range and for the window just before it.
+type LoadCompare struct {
+	Current  LoadReport
+	Previous LoadReport
+	PrevFrom string
+	PrevTo   string
+}
+
+// CompareLoad measures the range and the previous window of the same length.
+func CompareLoad(ctx context.Context, client gh.Client, opts LoadOptions) (LoadCompare, error) {
+	current, err := Load(ctx, client, opts)
+	if err != nil {
+		return LoadCompare{}, err
+	}
+	from, to, err := parseDateRange(opts.DateRange)
+	if err != nil {
+		return LoadCompare{}, err
+	}
+	prevFrom, prevTo := previousRange(from, to)
+	prevOpts := opts
+	prevOpts.DateRange = prevFrom.Format(dateLayout) + ".." + prevTo.Format(dateLayout)
+	previous, err := Load(ctx, client, prevOpts)
+	if err != nil {
+		return LoadCompare{}, err
+	}
+	return LoadCompare{
+		Current:  current,
+		Previous: previous,
+		PrevFrom: prevFrom.Format(dateLayout),
+		PrevTo:   prevTo.Format(dateLayout),
+	}, nil
+}
+
 func firstReview(issue gh.Issue, reviews []gh.Review, exclude []string) (gh.Review, bool) {
 	var best gh.Review
 	found := false
