@@ -61,13 +61,15 @@ github-rankings load --org my-org --date-range 2024-01-01..2024-01-31
 
 `load` looks at pull requests opened in the range. The first review is the earliest one that is not from the author and not from an excluded login. A review after the last day still counts. A pull request with no such review is still waiting, and stays out of the median. The median and p90 are in hours.
 
+`--compare` repeats the same measurement on the window just before, of the same length. January compares with December. A 31-day March compares with 30 January through 29 February. The report shows both sides and how the median, the p90, and the waiting count changed.
+
 ## Flags
 
 | Command | Required | Other flags |
 | --- | --- | --- |
 | `pulls` | `--org` | `--user`, `--date-range`, `--exclude` (default `snyk`) |
 | `reviewers` | `--org`, `--date-range` | `--exclude` (default `snyk`), `--exclude-author` |
-| `load` | `--org`, `--date-range` | `--exclude` (default `snyk`) |
+| `load` | `--org`, `--date-range` | `--exclude` (default `snyk`), `--compare` |
 | `repos languages` | `--org` | `--include-archived`, `--include-forks` |
 | `repos activity` | `--org`, `--date-range` | |
 | `version` | | |

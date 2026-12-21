@@ -21,6 +21,7 @@ func init() {
 	loadCmd.Flags().String("org", "", "Github organization")
 	loadCmd.Flags().String("date-range", "", "Date range, format: yyyy-MM-dd..yyyy-MM-dd")
 	loadCmd.Flags().StringSlice("exclude", []string{"snyk"}, "logins to exclude")
+	loadCmd.Flags().Bool("compare", false, "Also measure the previous window of the same length")
 	if err := loadCmd.MarkFlagRequired("org"); err != nil {
 		panic(err)
 	}
@@ -48,22 +49,51 @@ func loadExecute(cmd *cobra.Command, args []string) error {
 		return err
 	}
 
-	report, err := app.Load(cmd.Context(), client, app.LoadOptions{
-		Org:       org,
-		DateRange: dateRange,
-		Exclude:   exclude,
-	})
+	compare, err := cmd.Flags().GetBool("compare")
 	if err != nil {
 		return err
 	}
-	if cmd.Flags().Lookup("top") != nil {
-		top, err := cmd.Flags().GetInt("top")
+	opts := app.LoadOptions{Org: org, DateRange: dateRange, Exclude: exclude}
+	if !compare {
+		report, err := app.Load(cmd.Context(), client, opts)
 		if err != nil {
 			return err
 		}
+		trimmed, err := trimLoad(cmd, report)
+		if err != nil {
+			return err
+		}
+		return writeLoad(cmd, trimmed)
+	}
+	both, err := app.CompareLoad(cmd.Context(), client, opts)
+	if err != nil {
+		return err
+	}
+	current, err := trimLoad(cmd, both.Current)
+	if err != nil {
+		return err
+	}
+	previous, err := trimLoad(cmd, both.Previous)
+	if err != nil {
+		return err
+	}
+	return writeLoadCompare(cmd, output.LoadCompare{
+		Current:  current,
+		Previous: previous,
+		PrevFrom: both.PrevFrom,
+		PrevTo:   both.PrevTo,
+	})
+}
+
+func trimLoad(cmd *cobra.Command, report app.LoadReport) (output.LoadReport, error) {
+	if cmd.Flags().Lookup("top") != nil {
+		top, err := cmd.Flags().GetInt("top")
+		if err != nil {
+			return output.LoadReport{}, err
+		}
 		report.FirstReviewers = rank.Top(report.FirstReviewers, top)
 	}
-	return writeLoad(cmd, output.LoadReport{
+	return output.LoadReport{
 		Opened:         report.Opened,
 		Reviewed:       report.Reviewed,
 		Waiting:        report.Waiting,
@@ -71,7 +101,7 @@ func loadExecute(cmd *cobra.Command, args []string) error {
 		P90Hours:       report.P90Hours,
 		TopTwoShare:    report.TopTwoShare,
 		FirstReviewers: report.FirstReviewers,
-	})
+	}, nil
 }
 
 func writeLoad(cmd *cobra.Command, report output.LoadReport) error {
@@ -91,6 +121,30 @@ func writeLoad(cmd *cobra.Command, report output.LoadReport) error {
 		return fmt.Errorf("create output file: %w", err)
 	}
 	writeErr := output.WriteLoad(file, format, report)
+	closeErr := file.Close()
+	if writeErr != nil {
+		return writeErr
+	}
+	return closeErr
+}
+
+func writeLoadCompare(cmd *cobra.Command, report output.LoadCompare) error {
+	format, err := cmd.Flags().GetString("format")
+	if err != nil {
+		return err
+	}
+	path, err := cmd.Flags().GetString("output")
+	if err != nil {
+		return err
+	}
+	if path == "" {
+		return output.WriteLoadCompare(os.Stdout, format, report)
+	}
+	file, err := os.Create(path)
+	if err != nil {
+		return fmt.Errorf("create output file: %w", err)
+	}
+	writeErr := output.WriteLoadCompare(file, format, report)
 	closeErr := file.Close()
 	if writeErr != nil {
 		return writeErr

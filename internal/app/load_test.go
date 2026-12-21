@@ -90,6 +90,29 @@ func TestLoadEvenMedianAndLateReview(t *testing.T) {
 	}
 }
 
+func TestPreviousRangeKeepsTheSameLength(t *testing.T) {
+	cases := []struct {
+		from, to, prevFrom, prevTo string
+	}{
+		{"2024-01-01", "2024-01-31", "2023-12-01", "2023-12-31"},
+		{"2024-03-01", "2024-03-31", "2024-01-30", "2024-02-29"},
+	}
+	for _, tc := range cases {
+		from, err := time.Parse(dateLayout, tc.from)
+		if err != nil {
+			t.Fatal(err)
+		}
+		to, err := time.Parse(dateLayout, tc.to)
+		if err != nil {
+			t.Fatal(err)
+		}
+		prevFrom, prevTo := previousRange(from, to)
+		if prevFrom.Format(dateLayout) != tc.prevFrom || prevTo.Format(dateLayout) != tc.prevTo {
+			t.Fatalf("%s..%s previous = %s..%s", tc.from, tc.to, prevFrom.Format(dateLayout), prevTo.Format(dateLayout))
+		}
+	}
+}
+
 func TestLoadSkipsMissingPullRequest(t *testing.T) {
 	fake := &fakeClient{
 		ranged: []gh.Issue{

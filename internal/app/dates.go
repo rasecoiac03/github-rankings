@@ -28,6 +28,14 @@ func parseDateRange(dateRange string) (time.Time, time.Time, error) {
 	return from, to, nil
 }
 
+// previousRange is the window of the same length that ends the day before from.
+func previousRange(from, to time.Time) (time.Time, time.Time) {
+	days := int(to.Sub(from).Hours()/24) + 1
+	prevTo := from.AddDate(0, 0, -1)
+	prevFrom := prevTo.AddDate(0, 0, -(days - 1))
+	return prevFrom, prevTo
+}
+
 func pullRequestQuery(org, user string, exclude []string) string {
 	query := fmt.Sprintf("is:pr archived:false org:%s", org)
 	for _, login := range exclude {
