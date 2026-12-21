@@ -7,9 +7,10 @@ import (
 
 // Issue is a pull request returned by issue search.
 type Issue struct {
-	Number int
-	Author string
-	Repo   string
+	Number    int
+	Author    string
+	Repo      string
+	CreatedAt time.Time
 }
 
 // Review is one review on a pull request.

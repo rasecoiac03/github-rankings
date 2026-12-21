@@ -53,19 +53,30 @@ github-rankings repos activity --org my-org --date-range 2024-01-01..2024-01-31
 
 `repos languages` skips archived repos unless you pass `--include-archived`, and skips forks unless you pass `--include-forks`. `repos activity` leaves forks out. A missing pull request is skipped with a warning; other review errors still stop the command.
 
+How long a pull request waited for its first review, and who gave it:
+
+```bash
+github-rankings load --org my-org --date-range 2024-01-01..2024-01-31
+```
+
+`load` looks at pull requests opened in the range. The first review is the earliest one that is not from the author and not from an excluded login. A review after the last day still counts. A pull request with no such review is still waiting, and stays out of the median. The median and p90 are in hours.
+
 ## Flags
 
 | Command | Required | Other flags |
 | --- | --- | --- |
 | `pulls` | `--org` | `--user`, `--date-range`, `--exclude` (default `snyk`) |
 | `reviewers` | `--org`, `--date-range` | `--exclude` (default `snyk`), `--exclude-author` |
+| `load` | `--org`, `--date-range` | `--exclude` (default `snyk`) |
 | `repos languages` | `--org` | `--include-archived`, `--include-forks` |
 | `repos activity` | `--org`, `--date-range` | |
 | `version` | | |
 
 `--format`, `--output`, and `--top` work on every ranking command. `--top 10` keeps the first ten rows. The default, `0`, keeps all of them.
 
-`reviewers` prints `reviews 40/900` on stderr while it fetches, so a long run is not silent. The ranking itself stays on stdout.
+`reviewers` prints `reviews 40/900` on stderr while it fetches, so a long run is not silent. `load` prints `load 40/900` the same way. The ranking itself stays on stdout.
+
+For `load`, markdown and JSON include the totals and the wait. CSV is only the table of who gave the first review.
 
 ## Notes
 
