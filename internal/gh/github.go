@@ -57,9 +57,10 @@ func (g *GitHub) searchIssuePage(ctx context.Context, query string, page int) ([
 				continue
 			}
 			issues = append(issues, Issue{
-				Number: item.GetNumber(),
-				Author: item.GetUser().GetLogin(),
-				Repo:   repoName(item.GetRepositoryURL()),
+				Number:    item.GetNumber(),
+				Author:    item.GetUser().GetLogin(),
+				Repo:      repoName(item.GetRepositoryURL()),
+				CreatedAt: item.GetCreatedAt().Time,
 			})
 		}
 	}
