@@ -37,7 +37,7 @@ The recording shows `version`, `--help`, and fixture tables from `docs/demo`. Th
 
 ## Install
 
-Go 1.26 or newer.
+Go 1.27 or newer.
 
 ```bash
 go install github.com/rasecoiac03/github-rankings@latest

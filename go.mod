@@ -1,6 +1,6 @@
 module github.com/rasecoiac03/github-rankings
 
-go 1.26.0
+go 1.27.0
 
 require (
 	github.com/google/go-github/v93 v93.0.0

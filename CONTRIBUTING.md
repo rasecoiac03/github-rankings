@@ -2,7 +2,7 @@
 
 ## Setup
 
-Go 1.26 or newer. From the repository root:
+Go 1.27 or newer. From the repository root:
 
 ```bash
 make build
