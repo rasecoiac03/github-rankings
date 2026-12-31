@@ -2,27 +2,27 @@ Output docs/assets/demo.gif
 
 Require go
 
-Set FontSize 16
-Set Width 920
-Set Height 920
+Set FontSize 14
+Set Width 800
+Set Height 640
 Set Theme "GitHub Dark"
-Set Padding 16
-Set TypingSpeed 40ms
+Set Padding 12
+Set TypingSpeed 50ms
 
 Hide
-Type "go build -o bin/github-rankings . && clear"
+Type "go build -buildvcs=false -o bin/github-rankings . && clear"
 Enter
 Wait
-Sleep 500ms
+Sleep 400ms
 Show
 
 Type "./bin/github-rankings version"
 Enter
-Sleep 1s
+Sleep 800ms
 
 Type "./bin/github-rankings --help"
 Enter
-Sleep 2s
+Sleep 1.5s
 
 Hide
 Type "clear"
@@ -33,4 +33,4 @@ Show
 Type "go run ./docs/demo"
 Enter
 Wait
-Sleep 3s
+Sleep 2s
