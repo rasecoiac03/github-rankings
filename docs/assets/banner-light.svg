@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="168" viewBox="0 0 960 168" role="img" aria-label="github-rankings">
+  <rect width="960" height="168" fill="#f6f8fa"/>
+  <rect x="0" y="0" width="8" height="168" fill="#00ADD8"/>
+  <text x="40" y="78" fill="#1f2328" font-family="ui-sans-serif, system-ui, sans-serif" font-size="36" font-weight="650">github-rankings</text>
+  <text x="40" y="112" fill="#59636e" font-family="ui-sans-serif, system-ui, sans-serif" font-size="18">Review load and pull request rankings for a GitHub organization</text>
+</svg>
